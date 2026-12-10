@@ -1,0 +1,13 @@
+// Copy to wrangler.local.jsonc (gitignored) to add your account_id and custom domain, then deploy with
+// `npx wrangler deploy -c wrangler.local.jsonc`. See README "Hosting on Cloudflare".
+{
+  "name": "shelfmate",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  // "account_id": "<your account id>",
+  // "routes": [{ "pattern": "inventory.example.com", "custom_domain": true }],
+  "containers": [{ "class_name": "Shelfmate", "image": "../Dockerfile", "image_build_context": "..", "instance_type": "basic", "max_instances": 1 }],
+  "durable_objects": { "bindings": [{ "name": "SHELFMATE", "class_name": "Shelfmate" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Shelfmate"] }],
+  "observability": { "enabled": true }
+}

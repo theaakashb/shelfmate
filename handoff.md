@@ -27,6 +27,10 @@ Everything on the VM needs `sudo`. Inspect with `systemctl status inventory` and
 
 ## Deploying
 
+The Cloudflare deployment (README, "Hosting on Cloudflare") is a separate path: build and ship with
+`cd cloudflare && npx wrangler deploy -c wrangler.local.jsonc`. It rebuilds the image from the working
+tree, so deploy from a clean checkout of the commit you mean to ship. The VM steps below do not apply to it.
+
 **`/opt/inventory` is not a git checkout.** There is no `.git`; code arrives as a tar copy and the
 deployed commit is recorded in `/opt/inventory/REVISION`. `git pull` on the VM is not an option.
 

@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "test": "node --experimental-strip-types src/allow.test.ts"
+  },
+  "dependencies": {
+    "@cloudflare/containers": "^0.3.7"
+  },
+  "devDependencies": {
+    "wrangler": "^4.45.3"
+  },
+  "type": "module"
+}

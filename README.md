@@ -38,7 +38,7 @@ environment wins). `.env.example` documents them all. The ones that matter:
 | `AI_SEARCH_OWNER_ONLY` | `1` restricts smart search to the signed-in owner, so visitors cannot spend provider credit. Default `0`: anyone browsing can use it, throttled per address. |
 | `*_MODEL`, `AI_*` | Model names, token cap, timeouts and search budget; see `config/settings.py`. |
 
-## Deploying
+## Hosting on your own server
 
 `deploy/` holds systemd units for gunicorn and a 15-minute draft-cleanup timer. They expect the code
 in `/opt/inventory`, data in `/var/lib/inventory` and secrets in `/etc/inventory.env`, which must
@@ -46,6 +46,55 @@ also set `FORWARDED_ALLOW_IPS=<proxy ip>,127.0.0.1` (read by gunicorn) and `TRUS
 reverse proxy terminates TLS. Run `manage.py collectstatic` on every release: production serves
 static files through WhiteNoise from `staticfiles/`. `handoff.md` records the deployment procedure,
 the AI timeout stack and the invariants that are easy to break.
+
+## Hosting on Cloudflare
+
+`cloudflare/` runs the same app, unchanged, in a [Cloudflare Container](https://developers.cloudflare.com/containers/)
+behind a small Worker. It needs the Workers Paid plan, Docker on the machine you deploy from, and
+an R2 bucket. A container's disk is wiped whenever it sleeps, so [Litestream](https://litestream.io)
+restores the SQLite database from R2 on every start and streams each write back within about a
+second. Draft photos live on the container disk and are dropped when it sleeps.
+
+The Worker only lets through clients listed in `ALLOWED_CLIENTS`, and refuses everyone if it is
+unset. Each entry is an IP address or a hostname; a dynamic-DNS name for your home connection keeps
+working when the home IP changes. Blocked requests never wake the container.
+
+```sh
+cd cloudflare && npm install
+cp wrangler.jsonc wrangler.local.jsonc   # gitignored: set account_id and, optionally, a custom domain
+npx wrangler r2 bucket create shelfmate-db
+# Create an R2 API token (dashboard: R2 > Manage API tokens, Object Read & Write on shelfmate-db).
+npx wrangler secret put SECRET_KEY -c wrangler.local.jsonc
+npx wrangler secret put ALLOWED_HOSTS -c wrangler.local.jsonc          # e.g. inventory.example.com
+npx wrangler secret put CSRF_TRUSTED_ORIGINS -c wrangler.local.jsonc   # e.g. https://inventory.example.com
+npx wrangler secret put ALLOWED_CLIENTS -c wrangler.local.jsonc        # e.g. home.example.com,198.51.100.7
+npx wrangler secret put R2_ACCOUNT_ID -c wrangler.local.jsonc
+npx wrangler secret put R2_ACCESS_KEY_ID -c wrangler.local.jsonc
+npx wrangler secret put R2_SECRET_ACCESS_KEY -c wrangler.local.jsonc
+# Optional: FIREWORKS_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY, AI_SEARCH_OWNER_ONLY, *_MODEL.
+npx wrangler deploy -c wrangler.local.jsonc
+```
+
+The first deploy takes a few minutes while Cloudflare provisions the container. To create the owner
+account (or upload an existing `inventory.sqlite3`), prepare the database locally and seed R2 with
+the same image before anyone uses the site. Use an env file holding `SECRET_KEY` and the three
+`R2_*` values, and leave the container running until its log shows `snapshot written`:
+
+```sh
+mkdir -p seed && DATA_DIR=seed .venv/bin/python manage.py migrate && DATA_DIR=seed .venv/bin/python manage.py createsuperuser
+docker buildx build --load --platform linux/amd64 -t shelfmate .
+docker create --name shelfmate-seed --env-file seed.env shelfmate
+docker cp seed shelfmate-seed:/data && docker start -a shelfmate-seed   # Ctrl-C after "snapshot written"
+docker rm shelfmate-seed
+```
+
+Copy the database into the container rather than bind-mounting it: with a bind mount from macOS,
+Litestream uploaded a backup that restored empty. Deploys are manual:
+Cloudflare does not pull from GitHub unless you connect the repo with Workers Builds.
+
+Cost: memory and disk are billed for every second the container is awake, and it sleeps after five
+idle minutes. The plan's 25 GiB-hours of memory cover about 25 awake hours a month on the `basic`
+instance; beyond that it is roughly $0.01 per hour. `cd cloudflare && npm test` checks the allowlist.
 
 ## API contract for the UI
 

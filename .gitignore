@@ -16,3 +16,7 @@ node_modules/
 Home Inventory mockup.html
 
 .shots/
+cloudflare/wrangler.local.jsonc
+.wrangler/
+seed/
+seed.env

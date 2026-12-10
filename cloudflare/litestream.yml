@@ -1,0 +1,11 @@
+dbs:
+  - path: /data/inventory.sqlite3
+    replicas:
+      - type: s3
+        bucket: shelfmate-db
+        path: inventory
+        endpoint: https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com
+        region: auto
+        access-key-id: ${R2_ACCESS_KEY_ID}
+        secret-access-key: ${R2_SECRET_ACCESS_KEY}
+        sync-interval: 1s
